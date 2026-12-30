@@ -1,0 +1,637 @@
+<!doctype html>
+<html lang="en">
+  <meta charset="utf-8" />
+  <meta name="author" content="vbqu" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <title>DevReplay · vbqu</title>
+  <style>
+    * {
+      box-sizing: border-box;
+    }
+    body {
+      margin: 0;
+      background: #f4f2eb;
+      color: #202322;
+      font:
+        15px Arial,
+        sans-serif;
+    }
+    main {
+      width: min(1120px, 94%);
+      margin: auto;
+    }
+    header,
+    footer,
+    .row,
+    nav {
+      display: flex;
+      align-items: center;
+      gap: 12px;
+      flex-wrap: wrap;
+    }
+    header {
+      margin: 24px 0;
+    }
+    strong {
+      font-size: 23px;
+      letter-spacing: -1px;
+    }
+    .logo {
+      width: 32px;
+      height: 32px;
+      border-radius: 50%;
+      background: repeating-radial-gradient(#15211d 0 2px, #f4f2eb 2px 3px);
+      border: 4px solid;
+    }
+    .push {
+      margin-left: auto;
+    }
+    button,
+    select,
+    input {
+      font: inherit;
+      color: inherit;
+      min-width: 0;
+    }
+    button,
+    select,
+    input[type="text"] {
+      cursor: pointer;
+      padding: 11px 15px;
+      border-radius: 7px;
+      border: 1px solid #cccac1;
+      background: transparent;
+    }
+    input[type="text"] {
+      cursor: text;
+      width: 180px;
+    }
+    button:hover,
+    select:hover {
+      background: #e4e0d6;
+    }
+    button:disabled {
+      opacity: 0.55;
+      cursor: default;
+    }
+    .primary,
+    .primary:hover {
+      color: white;
+      background: #202322;
+    }
+    canvas {
+      display: block;
+      width: 100%;
+      border-radius: 13px;
+      background: #101718;
+    }
+    nav {
+      margin: 14px 0 20px;
+    }
+    input[type="range"] {
+      accent-color: #147758;
+      flex: 1;
+      cursor: pointer;
+    }
+    #time,
+    small,
+    footer,
+    code {
+      font: 13px monospace;
+    }
+    #play {
+      min-width: 82px;
+    }
+    .row {
+      border-block: 1px solid #d5d3ca;
+      padding: 18px 0;
+    }
+    label {
+      display: flex;
+      align-items: center;
+      gap: 9px;
+      font-weight: bold;
+      font-size: 13px;
+    }
+    footer {
+      padding: 18px 0;
+      color: #575c58;
+    }
+    dialog {
+      max-width: min(94vw, 640px);
+      background: #faf9f4;
+      color: inherit;
+      border: 0;
+      border-radius: 14px;
+      padding: 26px;
+      line-height: 1.55;
+    }
+    dialog::backdrop {
+      background: #101718ad;
+    }
+    code {
+      display: block;
+      background: #e6e5de;
+      padding: 15px;
+      overflow-wrap: anywhere;
+      user-select: all;
+      margin: 12px 0;
+    }
+    #status {
+      max-width: 100%;
+      overflow-wrap: anywhere;
+    }
+    @media (max-width: 640px) {
+      header small {
+        display: none;
+      }
+      header {
+        gap: 6px;
+      }
+      strong {
+        font-size: 18px;
+      }
+      .logo {
+        width: 23px;
+        height: 23px;
+      }
+      button,
+      select,
+      input[type="text"] {
+        padding: 9px;
+        font-size: 13px;
+      }
+      #time {
+        font-size: 11px;
+      }
+      nav {
+        gap: 5px;
+      }
+      .row {
+        gap: 9px;
+      }
+      #export {
+        width: 100%;
+      }
+    }
+  </style>
+  <main>
+    <header>
+      <span class="logo"></span><strong>DevReplay</strong><small>by vbqu</small>
+      <button class="push" id="demo">Demo</button
+      ><button class="primary" id="open">Import log</button>
+    </header>
+    <canvas
+      width="1920"
+      height="1080"
+      aria-label="Commit record. Each colored groove marks a commit, from the center out."
+    ></canvas>
+    <nav>
+      <button id="play" class="primary">Pause</button
+      ><input
+        id="seek"
+        type="range"
+        min="0"
+        max="10000"
+        value="0"
+        aria-label="Playback position"
+      /><span id="time"></span><button id="shot">Save PNG</button>
+    </nav>
+    <section class="row">
+      <label
+        >Title <input type="text" id="title" maxlength="42" value="Night Shift"
+      /></label>
+      <label
+        >Palette
+        <select id="palette">
+          <option>Lagoon</option>
+          <option>Sunset</option>
+          <option>Graphite</option>
+        </select></label
+      >
+      <label
+        >Length
+        <select id="length">
+          <option>10 s</option>
+          <option selected>20 s</option>
+          <option>45 s</option>
+        </select></label
+      >
+      <label
+        ><input id="privacy" type="checkbox" checked />Hide names &amp;
+        subjects</label
+      >
+      <button class="primary push" id="export">Export WebM</button>
+    </section>
+    <footer>
+      <span id="status" role="status">Demo · synthetic history</span
+      ><span class="push">DevReplay 1.0 / vbqu</span>
+    </footer>
+    <dialog id="importer">
+      <button style="float: right" id="close">Close</button>
+      <h2>Bring your own history</h2>
+      <p>
+        Run this inside your repository with Git Bash, macOS Terminal or a Linux
+        shell.
+      </p>
+      <code id="command"
+        >git log --no-show-signature --encoding=UTF-8
+        --format='%ct%x09%h%x09%an%x09%s' HEAD &gt; devreplay.tsv</code
+      >
+      <button id="copy">Copy command</button>
+      <p>
+        The file contains timestamps, short hashes, author names and commit
+        subjects. Keep it out of version control. DevReplay reads it locally.
+        Names and subjects stay hidden by default.
+      </p>
+      <input type="file" id="file" accept=".tsv,.txt,.log" />
+      <p id="error" role="alert"></p>
+    </dialog>
+  </main>
+  <script>
+    "use strict";
+    // DevReplay by vbqu
+    const $ = (id) => document.getElementById(id);
+    const canvas = document.querySelector("canvas"),
+      ctx = canvas.getContext("2d");
+    const themes = [
+      [
+        "#10191c",
+        "#eaf9ed",
+        "#65efbb",
+        "#b0a3ff",
+        "#ff875d",
+        "#ffda7c",
+        "#6ebfff",
+      ],
+      [
+        "#26171e",
+        "#fff3df",
+        "#ff8751",
+        "#ffd677",
+        "#ec739b",
+        "#8bc2fc",
+        "#daafff",
+      ],
+      ["#161619", "#fff", "#f5f5f5", "#bbb", "#aaa", "#888", "#ddd"],
+    ];
+    let historyRows,
+      tracks,
+      progress = 0,
+      running = false,
+      previous = 0,
+      recording = null;
+    const duration = () => parseInt($("length").value);
+    const date = (stamp) => new Date(stamp * 1000).toISOString().slice(0, 10);
+    function parseLog(raw) {
+      const rows = [];
+      for (const [index, line] of raw
+        .replace(/^\uFEFF/, "")
+        .split(/\r?\n/)
+        .entries()) {
+        if (!line.trim()) continue;
+        const [stamp, hash, author, ...subject] = line.split("\t");
+        if (
+          !/^\d{1,11}$/.test(stamp) ||
+          !/^([a-f0-9]{4,64})$/i.test(hash) ||
+          !author ||
+          !subject.length
+        )
+          throw Error(
+            "Check line " + (index + 1) + ". Use the Git command above.",
+          );
+        rows.push({
+          stamp: Number(stamp),
+          hash,
+          author,
+          subject: subject.join(" "),
+        });
+        if (rows.length > 100000)
+          throw Error("Add -n 100000 after git log to shorten this history.");
+      }
+      if (!rows.length) throw Error("No commits found.");
+      return rows.sort((a, b) => a.stamp - b.stamp);
+    }
+    function demo() {
+      const titles = [
+        "Draw the first grid",
+        "Map the midnight routes",
+        "Cache station lookups",
+        "Add keyboard navigation",
+        "Fix the last train filter",
+        "Tune the map labels",
+        "Ship the night timetable",
+      ];
+      let seed = 8731;
+      const rand = () => (seed = (seed * 16807) % 2147483647) / 2147483647;
+      const rows = Array.from({ length: 864 }, (_, i) => ({
+        stamp: 1735689600 + i * 32000,
+        hash: (0x1234567 + i * 647991).toString(16).slice(-7),
+        author: ["vbqu", "Rei", "Ash", "Jo", "Mika"][
+          Math.floor(rand() ** 1.45 * 5)
+        ],
+        subject: titles[Math.floor(i / 124)],
+      }));
+      load(rows, "Night Shift", true);
+    }
+    function load(rows, title, isDemo = false) {
+      historyRows = rows;
+      const people = new Map();
+      rows.forEach((row) => {
+        if (!people.has(row.author)) people.set(row.author, people.size);
+        row.person = people.get(row.author);
+        row.total = people.size;
+      });
+      // Keep the frame cost bounded. Larger logs share a groove per group.
+      tracks = [];
+      const count = Math.min(rows.length, 2400);
+      for (let i = 0; i < count; i++) {
+        const index = Math.ceil(((i + 1) * rows.length) / count) - 1;
+        const ring = Math.floor(i / 48),
+          slot = i % 48;
+        const start = (slot * Math.PI) / 24 + ring * 0.49;
+        tracks.push({
+          index,
+          start,
+          radius:
+            149 + Math.min(15, 295 / Math.max(1, Math.ceil(count / 48))) * ring,
+        });
+      }
+      $("title").value = title;
+      $("privacy").checked = !isDemo;
+      $("status").textContent =
+        (isDemo ? "Demo · synthetic history" : "Local history") +
+        " · " +
+        rows.length +
+        " commits · " +
+        people.size +
+        " authors";
+      progress = isDemo ? 0.68 : 0;
+      setPlaying(!matchMedia("(prefers-reduced-motion: reduce)").matches);
+      draw();
+    }
+    function label(value, x, y, size, color, mono = false, max = 740) {
+      ctx.fillStyle = color;
+      ctx.font =
+        (mono ? "normal " : "bold ") +
+        size +
+        "px " +
+        (mono ? "monospace" : "Arial");
+      let s = String(value)
+        .replace(/[\u0000-\u001f\u202a-\u202e\u2066-\u2069]/g, " ")
+        .slice(0, 100);
+      if (ctx.measureText(s).width > max) {
+        while (s.length && ctx.measureText(s + "…").width > max)
+          s = s.slice(0, -1);
+        s += "…";
+      }
+      ctx.fillText(s, x, y);
+    }
+    function arc(radius, a, b, color, width) {
+      ctx.strokeStyle = color;
+      ctx.lineWidth = width;
+      ctx.beginPath();
+      ctx.arc(0, 0, radius, a, b);
+      ctx.stroke();
+    }
+    function draw() {
+      const [bg, ink, ...colors] = themes[$("palette").selectedIndex];
+      const muted = ink + "a0",
+        faint = ink + "22",
+        accent = colors[0];
+      const n = historyRows.length,
+        position = Math.min(1, progress / 0.95);
+      const index = Math.min(n - 1, Math.floor(position * n)),
+        row = historyRows[index];
+      const hidden = $("privacy").checked;
+      ctx.fillStyle = bg;
+      ctx.fillRect(0, 0, 1920, 1080);
+      ctx.save();
+      ctx.translate(530, 530);
+      ctx.rotate(progress * 1.65);
+      for (let i = 0; i < 120; i++) {
+        ctx.rotate(Math.PI / 60);
+        ctx.fillStyle = i % 10 === 0 ? muted : faint;
+        ctx.fillRect(461, -1, i % 10 === 0 ? 18 : 7, 2);
+      }
+      for (let r = 145; r < 453; r += 5) arc(r, 0, 7, ink + "0e", 1);
+      const width = Math.min(11, 225 / Math.ceil(tracks.length / 48));
+      for (const t of tracks) {
+        const active = t.index <= index;
+        const color = colors[historyRows[t.index].person % colors.length];
+        arc(
+          t.radius,
+          t.start,
+          t.start + 0.116,
+          active ? color : ink + "12",
+          width,
+        );
+        if (active && index - t.index < Math.max(1, n / 100)) {
+          arc(t.radius, t.start, t.start + 0.116, ink, width * 0.48);
+        }
+      }
+      arc(129, 0, 7, accent, 2);
+      arc(109, 0, 7, accent, 29);
+      ctx.restore();
+      ctx.textAlign = "center";
+      label("SIDE A", 530, 518, 23, accent, true);
+      label("GIT", 530, 570, 42, ink);
+      ctx.textAlign = "left";
+      label("DEVREPLAY    /    BY VBQU", 1080, 152, 25, accent, true);
+      label($("title").value || "Untitled", 1076, 282, 89, ink);
+      label(
+        date(historyRows[0].stamp) + "   —   " + date(row.stamp) + " UTC",
+        1080,
+        345,
+        29,
+        muted,
+        true,
+      );
+      ctx.fillStyle = faint;
+      ctx.fillRect(1080, 401, 730, 2);
+      label(String(index + 1), 1076, 555, 108, ink, false, 414);
+      label(String(row.total), 1550, 555, 88, ink, false, 255);
+      label("COMMITS", 1080, 607, 25, muted, true);
+      label("AUTHORS", 1555, 607, 25, muted, true);
+      ctx.fillStyle = faint;
+      ctx.fillRect(1080, 661, 730, 2);
+      const current = colors[row.person % colors.length];
+      ctx.fillStyle = current;
+      ctx.fillRect(1080, 722, 20, 20);
+      label(
+        hidden ? "Contributor " + (row.person + 1) : row.author,
+        1120,
+        742,
+        31,
+        current,
+        true,
+        685,
+      );
+      label(
+        hidden ? "Commit " + (index + 1) : row.subject || "(no subject)",
+        1080,
+        825,
+        42,
+        ink,
+      );
+      label(
+        hidden ? "PRIVATE VIEW" : "#" + row.hash,
+        1080,
+        902,
+        26,
+        muted,
+        true,
+      );
+      ctx.fillStyle = faint;
+      ctx.fillRect(1080, 954, 730, 6);
+      ctx.fillStyle = accent;
+      ctx.fillRect(1080, 954, 730 * position, 6);
+      $("seek").value = Math.round(progress * 10000);
+      $("time").textContent =
+        (progress * duration()).toFixed(1) + " / " + duration() + "s";
+    }
+    function setPlaying(on) {
+      running = on;
+      previous = performance.now();
+      $("play").textContent = on ? "Pause" : "Play";
+    }
+    function frame(now) {
+      if (running) {
+        progress = Math.min(
+          1,
+          progress + Math.max(0, now - previous) / (1000 * duration()),
+        );
+        previous = now;
+        draw();
+        if (progress === 1) {
+          setPlaying(false);
+          // Let the encoder consume the last canvas frame before closing.
+          if (recording?.state === "recording") {
+            const active = recording;
+            active.stream.getVideoTracks()[0].requestFrame?.();
+            setTimeout(() => {
+              if (active.state === "recording") active.stop();
+            }, 1200);
+          }
+        }
+      }
+      requestAnimationFrame(frame);
+    }
+    function save(blob, ext) {
+      const link = document.createElement("a");
+      link.href = URL.createObjectURL(blob);
+      link.download = "DevReplay." + ext;
+      link.click();
+      setTimeout(() => URL.revokeObjectURL(link.href), 30000);
+    }
+    function lock(on) {
+      document
+        .querySelectorAll(
+          "main>header button,nav button,nav input,.row input,select",
+        )
+        .forEach((el) => (el.disabled = on));
+      $("export").textContent = on ? "Cancel export" : "Export WebM";
+    }
+    function renderVideo() {
+      if (recording) {
+        if (recording.state === "inactive") return;
+        recording.ondataavailable = null;
+        recording.stop();
+        setPlaying(false);
+        return;
+      }
+      let stream;
+      try {
+        if (
+          !window.MediaRecorder ||
+          !MediaRecorder.isTypeSupported("video/webm") ||
+          !canvas.captureStream
+        )
+          throw Error("WebM unavailable. Try desktop Chromium.");
+        stream = canvas.captureStream(30);
+        const recorder = new MediaRecorder(stream, {
+          mimeType: "video/webm",
+          videoBitsPerSecond: 8000000,
+        });
+        const chunks = [];
+        recorder.ondataavailable = (e) => {
+          if (e.data.size) chunks.push(e.data);
+        };
+        recorder.onstop = () => {
+          stream.getTracks().forEach((track) => track.stop());
+          recording = null;
+          lock(false);
+          if (!recorder.ondataavailable)
+            $("status").textContent = "Export canceled.";
+          else if (chunks.length) {
+            save(new Blob(chunks, { type: "video/webm" }), "webm");
+            $("status").textContent = "Export complete · 1920 × 1080";
+          } else
+            $("status").textContent = "Recording failed. Try desktop Chromium.";
+        };
+        recorder.onerror = () => {
+          chunks.length = 0;
+          setPlaying(false);
+        };
+        progress = 0;
+        draw();
+        recorder.start();
+        recording = recorder;
+        lock(true);
+        $("status").textContent =
+          "Recording in real time. Keep this tab visible.";
+        setPlaying(true);
+      } catch (err) {
+        stream?.getTracks().forEach((track) => track.stop());
+        $("status").textContent = err.message;
+      }
+    }
+    $("export").onclick = renderVideo;
+    $("demo").onclick = demo;
+    $("play").onclick = () => {
+      if (progress === 1) progress = 0;
+      setPlaying(!running);
+    };
+    $("seek").oninput = (e) => {
+      setPlaying(false);
+      progress = e.target.value / 10000;
+      draw();
+    };
+    $("shot").onclick = () => canvas.toBlob((blob) => save(blob, "png"));
+    for (const id of ["title", "length", "privacy", "palette"])
+      $(id).oninput = draw;
+    $("open").onclick = () => {
+      setPlaying(false);
+      $("importer").showModal();
+    };
+    $("close").onclick = () => $("importer").close();
+    $("copy").onclick = async () => {
+      try {
+        await navigator.clipboard.writeText($("command").innerText);
+        $("copy").textContent = "Copied";
+      } catch {
+        $("error").textContent =
+          "Select the command above and copy it manually.";
+      }
+    };
+    $("file").onchange = async (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+      try {
+        if (file.size > 16000000)
+          throw Error("Use a smaller log (16 MB maximum).");
+        const rows = parseLog(await file.text());
+        if (!$("importer").open) return;
+        load(rows, "My project");
+        $("importer").close();
+        $("error").textContent = "";
+      } catch (err) {
+        $("error").textContent = err.message;
+      } finally {
+        e.target.value = "";
+      }
+    };
+    demo();
+    requestAnimationFrame(frame);
+  </script>
+</html>
