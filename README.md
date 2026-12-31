@@ -1,4 +1,4 @@
-# DevReplay
+# Git History Visualizer · DevReplay
 
 **Turn your Git log into a spinning record.** Built by [vbqu](https://github.com/vbqu).
 
